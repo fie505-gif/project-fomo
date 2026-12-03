@@ -8,8 +8,8 @@ import {
   type TransactionRecord,
   type WalletRecord,
 } from '@/lib/db';
+import { computeAffordabilityImpact } from '@/lib/affordability';
 import { formatRM } from '@/lib/format';
-import { autoTagTaxRelief } from '@/lib/tax-relief';
 import { AlertTriangleIcon, CheckIcon, PlusIcon } from './Icons';
 
 interface AffordCalculatorViewProps {
@@ -76,42 +76,20 @@ export function AffordCalculatorView({
       .reduce((s, tx) => s + Number(tx.amount || 0), 0);
   }, [transactions, selectedWallet, currentYearMonth]);
 
-  const calculation = useMemo(() => {
-    const income = Math.max(0, Number(monthlyIncome) || 0);
-    const fixed = Math.max(0, Number(monthlyFixed) || 0);
-    const price = Math.max(0, Number(itemPrice) || 0);
-
-    const monthlySurplus = income - fixed;
-    const dailyRecoveryRate = monthlySurplus / 30;
-    const daysToRecover = dailyRecoveryRate > 0 && price > 0 ? price / dailyRecoveryRate : null;
-
-    const currentBalance = selectedWallet ? Number(selectedWallet.balance || 0) : 0;
-    const postPurchaseBalance = currentBalance - price;
-    const balanceSharePct =
-      currentBalance > 0 && price > 0 ? Math.round((price / currentBalance) * 100) : 0;
-
-    const projectedMonthSpend = currentWalletMonthSpend + price;
-    const limit = selectedWallet?.spending_limit ?? 0;
-    const projectedLimitPct = limit > 0 ? Math.round((projectedMonthSpend / limit) * 100) : null;
-
-    const potentialTaxMatch = itemName.trim() ? autoTagTaxRelief(itemName, taxYear) : null;
-
-    return {
-      income,
-      fixed,
-      price,
-      monthlySurplus,
-      dailyRecoveryRate,
-      daysToRecover,
-      currentBalance,
-      postPurchaseBalance,
-      balanceSharePct,
-      limit,
-      projectedMonthSpend,
-      projectedLimitPct,
-      potentialTaxMatch,
-    };
-  }, [monthlyIncome, monthlyFixed, itemPrice, selectedWallet, currentWalletMonthSpend, itemName, taxYear]);
+  const calculation = useMemo(
+    () =>
+      computeAffordabilityImpact({
+        monthlyIncome: Number(monthlyIncome) || 0,
+        monthlyFixedExpenses: Number(monthlyFixed) || 0,
+        itemPrice: Number(itemPrice) || 0,
+        itemName,
+        currentWalletBalance: selectedWallet ? Number(selectedWallet.balance || 0) : 0,
+        currentWalletMonthSpend,
+        walletSpendingLimit: selectedWallet?.spending_limit ?? 0,
+        taxYear,
+      }),
+    [monthlyIncome, monthlyFixed, itemPrice, selectedWallet, currentWalletMonthSpend, itemName, taxYear]
+  );
 
   async function handleSaveBaseline(e: React.FormEvent) {
     e.preventDefault();

@@ -449,6 +449,8 @@ export function FomoApp() {
         onSelectTab={(tab) => {
           setActiveTab(tab);
           if (tab !== 'wallets') setHighlightedWalletId(null);
+          const nextUrl = tab === 'ledger' ? '/' : `/?tab=${tab}`;
+          window.history.replaceState(null, '', nextUrl);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
