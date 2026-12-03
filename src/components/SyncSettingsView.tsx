@@ -325,7 +325,7 @@ export function SyncSettingsView({
                 Web Push Overspending Alerts (<code className="font-mono text-xs">send-overspending-alert</code>)
               </h2>
               <p className="text-xs text-muted">
-                Subscribes via VAPID Public Key and stores <code className="font-mono">(user_id, subscription_json)</code> in <code className="font-mono">push_subscriptions</code>. Alerts fire when wallet <code className="font-mono">balance &lt; spending_limit * 0.2</code> (80% used).
+                Subscribes via VAPID Public Key and stores <code className="font-mono">(user_id, subscription_json)</code> in <code className="font-mono">push_subscriptions</code>. Alerts fire via Netlify Scheduled Function or Supabase Edge Function when wallet <code className="font-mono">balance &lt; spending_limit * 0.2</code> (80% used).
               </p>
             </div>
             <span className="text-xs font-semibold text-ink shrink-0">
