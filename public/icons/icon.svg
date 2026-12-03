@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Project FOMO monogram">
+  <rect width="512" height="512" rx="112" fill="#0B6B4F" />
+  <rect x="36" y="36" width="440" height="440" rx="84" fill="none" stroke="#E6DEC8" stroke-opacity="0.28" stroke-width="6" />
+  <path d="M156 128H364V184H220V236H332V290H220V388H156V128Z" fill="#F7F5F0" />
+  <rect x="292" y="332" width="72" height="56" rx="10" fill="#E6DEC8" />
+</svg>

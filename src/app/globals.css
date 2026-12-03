@@ -1,26 +1,157 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="light"] {
+  --bg-canvas: #F7F5F0;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EFECE4;
+  --text-primary: #141917;
+  --text-secondary: #46524D;
+  --border-subtle: #D5D0C5;
+  --border-strong: #76827D;
+  --accent: #0B6B4F;
+  --accent-hover: #08543E;
+  --accent-ink: #FFFFFF;
+  --accent-text: #0B6B4F;
+  --accent-soft: #E3F2EC;
+  --accent-soft-ink: #084F3A;
+  --warn-bg: #FEF3E2;
+  --warn-text: #8F4700;
+  --warn-border: #C76A00;
+  --danger-bg: #FDECEC;
+  --danger-text: #A61B1B;
+  --danger-border: #C92A2A;
+  --shadow-elevated: 0 12px 32px -8px rgba(20, 25, 23, 0.14);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #0E1311;
+  --bg-surface: #161E1B;
+  --bg-subtle: #202B27;
+  --text-primary: #F2F5F3;
+  --text-secondary: #A8B8B0;
+  --border-subtle: #283631;
+  --border-strong: #6E8278;
+  --accent: #2CC990;
+  --accent-hover: #42D9A2;
+  --accent-ink: #082219;
+  --accent-text: #4ADEAA;
+  --accent-soft: #133026;
+  --accent-soft-ink: #6EE7B7;
+  --warn-bg: #291F0B;
+  --warn-text: #FBBF24;
+  --warn-border: #D97706;
+  --danger-bg: #2C1215;
+  --danger-text: #FCA5A5;
+  --danger-border: #EF4444;
+  --shadow-elevated: 0 16px 38px -8px rgba(0, 0, 0, 0.55);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-line: var(--border-subtle);
+  --color-control: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-ink: var(--accent-soft-ink);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-text: var(--warn-text);
+  --color-warn-border: var(--warn-border);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-text: var(--danger-text);
+  --color-danger-border: var(--danger-border);
+  --font-sans: var(--font-jakarta);
+  --font-mono: var(--font-plex-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type="checkbox"], > input[type="radio"]),
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"],
+  input[type="range"],
+  input[type="color"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-figures {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.skip-link {
+  position: fixed;
+  top: -64px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background-color: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+dialog::backdrop {
+  background: rgba(14, 19, 17, 0.62);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,0 +1,32 @@
+-- Seed Malaysia LHDN statutory tax relief caps (YA 2025 and YA 2026)
+insert into public.tax_reliefs (id, year, category_name, max_amount) values
+  ('2025-lifestyle', 2025, 'Lifestyle (Books, Tech, Internet & Skill Courses)', 2500.00),
+  ('2025-sports', 2025, 'Sports Equipment, Facility Rental & Competitions', 1000.00),
+  ('2025-medical-self', 2025, 'Medical Expenses for Self, Spouse or Child (incl. Checkup & Dental)', 10000.00),
+  ('2025-medical-parents', 2025, 'Medical, Dental & Care Expenses for Parents / Grandparents', 8000.00),
+  ('2025-education-self', 2025, 'Education Fees (Self: Tertiary & Upskilling)', 7000.00),
+  ('2025-childcare', 2025, 'Childcare Fees (Registered TASKA / Kindergarten up to age 6)', 3000.00),
+  ('2025-sspn', 2025, 'Net Deposit in Simpan SSPN', 8000.00),
+  ('2025-epf-life', 2025, 'EPF / KWSP Contributions & Life Insurance / Takaful', 7000.00),
+  ('2025-edu-med-ins', 2025, 'Education & Medical Insurance / Takaful', 4000.00),
+  ('2025-prs', 2025, 'Private Retirement Scheme (PRS) & Deferred Annuity', 3000.00),
+  ('2025-ev-compost', 2025, 'EV Charging Equipment & Domestic Food Waste Composting', 2500.00),
+  ('2025-breastfeeding', 2025, 'Breastfeeding Equipment (Once every 2 assessment years)', 1000.00),
+  ('2025-socso', 2025, 'SOCSO / PERKESO & EIS Contribution', 350.00),
+  ('2026-lifestyle', 2026, 'Lifestyle (Books, PC/Smartphone/Tablet & Home Internet)', 2500.00),
+  ('2026-sports', 2026, 'Sports Equipment, Gym, Facility Fees & Competitions (incl. Parents)', 1000.00),
+  ('2026-medical-self', 2026, 'Medical Expenses for Self, Spouse or Child (Serious Illness, Checkup & Mental Health)', 10000.00),
+  ('2026-medical-parents', 2026, 'Medical, Vaccination, Dental & Carer Expenses for Parents / Grandparents', 8000.00),
+  ('2026-education-self', 2026, 'Education Fees (Self: Higher Education & Professional Upskilling)', 7000.00),
+  ('2026-childcare', 2026, 'Childcare Fees (Registered TASKA / TADIKA up to age 6)', 3000.00),
+  ('2026-sspn', 2026, 'Net Deposit in Simpan SSPN (Extended under Budget 2025/2026)', 8000.00),
+  ('2026-epf-life', 2026, 'EPF / KWSP Contributions & Life Insurance / Family Takaful', 7000.00),
+  ('2026-edu-med-ins', 2026, 'Education & Medical Insurance / Takaful', 4000.00),
+  ('2026-prs', 2026, 'Private Retirement Scheme (PRS) & Deferred Annuity', 3000.00),
+  ('2026-ev-compost', 2026, 'EV Charging Facilities & Domestic Food Waste Composting Machine', 2500.00),
+  ('2026-breastfeeding', 2026, 'Breastfeeding Equipment (Child aged 2 and below)', 1000.00),
+  ('2026-socso', 2026, 'SOCSO / PERKESO Contribution', 350.00)
+on conflict (id) do update set
+  year = excluded.year,
+  category_name = excluded.category_name,
+  max_amount = excluded.max_amount;

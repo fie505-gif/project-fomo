@@ -1,0 +1,429 @@
+{
+  "defaultYear": 2026,
+  "years": {
+    "2026": {
+      "assessmentLabel": "YA 2026 (LHDN Individual Resident)",
+      "retentionNotice": "Keep original or digital receipts for 7 years from the end of the filing year under Section 82A of the Income Tax Act 1967.",
+      "categories": [
+        {
+          "id": "lifestyle",
+          "code": "F9",
+          "categoryName": "Lifestyle (Books, Tech & Home Internet)",
+          "maxAmount": 2500,
+          "notes": "Reading materials, personal computer, smartphone or tablet (not for business), and monthly home internet subscription registered under own name.",
+          "keywords": [
+            "mph",
+            "kinokuniya",
+            "popular bookstore",
+            "bookxcess",
+            "tsutaya",
+            "gerakbudaya",
+            "kindle",
+            "ebook",
+            "book",
+            "novel",
+            "journal",
+            "newspaper",
+            "the star",
+            "malaysiakini",
+            "macbook",
+            "ipad",
+            "iphone",
+            "laptop",
+            "tablet",
+            "smartphone",
+            "machines",
+            "switch apple",
+            "tmt",
+            "thunder match",
+            "all it hypermarket",
+            "viewnet",
+            "harvey norman",
+            "samsung galaxy",
+            "unifi",
+            "time fibre",
+            "time internet",
+            "maxis fibre",
+            "celcomdigi fibre",
+            "astro fibre",
+            "broadband",
+            "internet bill"
+          ]
+        },
+        {
+          "id": "sports",
+          "code": "F9A",
+          "categoryName": "Sports Equipment, Gym & Competitions",
+          "maxAmount": 1000,
+          "notes": "Sports equipment under Sports Development Act 1997, facility rental/entry fees, gym membership, sports training, and competition registration (self, spouse, child, or parents).",
+          "keywords": [
+            "decathlon",
+            "al-ikhsan",
+            "sports direct",
+            "jd sports",
+            "yonex",
+            "victor",
+            "li-ning",
+            "badminton",
+            "futsal",
+            "pickleball",
+            "tennis",
+            "racket",
+            "shuttlecock",
+            "gym",
+            "celebrity fitness",
+            "anytime fitness",
+            "chi fitness",
+            "babel",
+            "marathon",
+            "klscm",
+            "running club",
+            "swimming pool",
+            "climbing gym"
+          ]
+        },
+        {
+          "id": "medical-self",
+          "code": "F6",
+          "categoryName": "Medical Expenses (Self, Spouse or Child)",
+          "maxAmount": 10000,
+          "notes": "Serious diseases, fertility treatment, vaccination (cap RM 1,000), dental examination/treatment (cap RM 1,000), and full medical/mental health checkup (cap RM 1,000).",
+          "keywords": [
+            "gleneagles",
+            "pantai hospital",
+            "sunway medical",
+            "kpj",
+            "columbia asia",
+            "prince court",
+            "subang jaya medical",
+            "thomson hospital",
+            "avisena",
+            "ijn",
+            "klinik",
+            "clinic",
+            "dental",
+            "dentist",
+            "orthodontic",
+            "vaccination",
+            "vaccine",
+            "flu shot",
+            "medical checkup",
+            "blood test",
+            "pathlab",
+            "bp healthcare",
+            "psychiatrist",
+            "clinical psychologist",
+            "mental health",
+            "caring pharmacy",
+            "big pharmacy",
+            "aa pharmacy",
+            "alpro pharmacy",
+            "health lane"
+          ]
+        },
+        {
+          "id": "medical-parents",
+          "code": "F2",
+          "categoryName": "Medical, Dental & Care for Parents / Grandparents",
+          "maxAmount": 8000,
+          "notes": "Medical treatment, dental care, full medical checkup/vaccination (cap RM 1,000), special needs, and qualified carer or nursing home expenses for parents or grandparents.",
+          "keywords": [
+            "parent medical",
+            "parents medical",
+            "parent clinic",
+            "parent hospital",
+            "parent dental",
+            "nursing home",
+            "caregiver",
+            "parent checkup",
+            "parent vaccine",
+            "wheelchair parent",
+            "rawatan ibu",
+            "rawatan bapa",
+            "rawatan ayah"
+          ]
+        },
+        {
+          "id": "education-self",
+          "code": "F4",
+          "categoryName": "Education Fees (Self: Tertiary & Upskilling)",
+          "maxAmount": 7000,
+          "notes": "Masters/PhD in any field, degree/diploma in law, accounting, Islamic finance, technical, vocational, industrial, scientific or technology, plus approved upskilling courses (cap RM 2,000).",
+          "keywords": [
+            "tuition fee",
+            "semester fee",
+            "universiti",
+            "uitm",
+            "umalaya",
+            "ukm",
+            "usm",
+            "utm",
+            "upm",
+            "monash",
+            "taylors university",
+            "sunway university",
+            "apu",
+            "utp",
+            "utar",
+            "open university",
+            "acca",
+            "cfa",
+            "micpa",
+            "upskilling",
+            "professional certification",
+            "hrd corp"
+          ]
+        },
+        {
+          "id": "childcare",
+          "code": "F12B",
+          "categoryName": "Childcare Fees (TASKA / TADIKA up to age 6)",
+          "maxAmount": 3000,
+          "notes": "Fees paid to a child care centre (TASKA) registered with JKM or a kindergarten (TADIKA) registered with the Ministry of Education for a child aged 6 years and below.",
+          "keywords": [
+            "taska",
+            "tadika",
+            "kindergarten",
+            "childcare",
+            "playschool",
+            "preschool",
+            "q-dees",
+            "little caliphs",
+            "brainy bunch",
+            "real kids",
+            "kinderkaizen"
+          ]
+        },
+        {
+          "id": "sspn",
+          "code": "F11",
+          "categoryName": "Net Deposit in Simpan SSPN",
+          "maxAmount": 8000,
+          "notes": "Total deposits in the assessment year minus total withdrawals in the assessment year for a child's Simpan SSPN Prime or Simpan SSPN Plus account.",
+          "keywords": [
+            "sspn",
+            "simpan sspn",
+            "ptptn sspn",
+            "sspn prime",
+            "sspn plus"
+          ]
+        },
+        {
+          "id": "epf-life",
+          "code": "F14",
+          "categoryName": "EPF / KWSP & Life Insurance / Family Takaful",
+          "maxAmount": 7000,
+          "notes": "Mandatory or voluntary EPF/KWSP contributions (up to RM 4,000) and life insurance premiums or family takaful contributions (up to RM 3,000).",
+          "keywords": [
+            "kwsp",
+            "epf",
+            "i-saraan",
+            "self contribution epf",
+            "life insurance",
+            "takaful hayat",
+            "family takaful",
+            "hibah takaful",
+            "prudential life",
+            "aia life",
+            "great eastern life",
+            "etiqa takaful",
+            "zurich takaful",
+            "fwd takaful"
+          ]
+        },
+        {
+          "id": "edu-med-ins",
+          "code": "F16",
+          "categoryName": "Education & Medical Insurance / Takaful",
+          "maxAmount": 4000,
+          "notes": "Insurance premiums or takaful contributions strictly for education or medical coverage for self, spouse, or child.",
+          "keywords": [
+            "medical card",
+            "medical insurance",
+            "medical takaful",
+            "education insurance",
+            "education takaful",
+            "insurans perubatan",
+            "kad perubatan",
+            "health insurance"
+          ]
+        },
+        {
+          "id": "prs",
+          "code": "F15",
+          "categoryName": "Private Retirement Scheme (PRS) & Deferred Annuity",
+          "maxAmount": 3000,
+          "notes": "Contributions to Private Retirement Schemes approved by the Securities Commission Malaysia.",
+          "keywords": [
+            "prs",
+            "private retirement",
+            "ppa prs",
+            "principal prs",
+            "public mutual prs",
+            "kenanga prs",
+            "aham prs",
+            "deferred annuity"
+          ]
+        },
+        {
+          "id": "ev-compost",
+          "code": "F9B",
+          "categoryName": "EV Charging Equipment & Food Waste Composting",
+          "maxAmount": 2500,
+          "notes": "Installation, rental, purchase (including hire-purchase) or subscription of EV charging facilities, plus domestic food waste composting machines for household use.",
+          "keywords": [
+            "ev charger",
+            "wallbox",
+            "chargev",
+            "gentari",
+            "jomcharge",
+            "shell recharge",
+            "tesla wall connector",
+            "composting machine",
+            "food waste composter",
+            "reencle"
+          ]
+        },
+        {
+          "id": "breastfeeding",
+          "code": "F12A",
+          "categoryName": "Breastfeeding Equipment",
+          "maxAmount": 1000,
+          "notes": "Breast pump kit, ice pack, milk collection and storage equipment for women taxpayers with a child aged 2 years and below (allowed once every 2 assessment years).",
+          "keywords": [
+            "breast pump",
+            "breastfeeding",
+            "spectra pump",
+            "medela",
+            "autumnz",
+            "hegen",
+            "milk storage bag"
+          ]
+        },
+        {
+          "id": "socso",
+          "code": "F17",
+          "categoryName": "SOCSO / PERKESO & EIS Contribution",
+          "maxAmount": 350,
+          "notes": "Employee contributions to SOCSO / PERKESO and Employment Insurance System (SIP / EIS).",
+          "keywords": [
+            "socso",
+            "perkeso",
+            "sip",
+            "eis contribution"
+          ]
+        }
+      ]
+    },
+    "2025": {
+      "assessmentLabel": "YA 2025 (LHDN Individual Resident)",
+      "retentionNotice": "Keep original or digital receipts for 7 years from the end of the filing year under Section 82A of the Income Tax Act 1967.",
+      "categories": [
+        {
+          "id": "lifestyle",
+          "code": "F9",
+          "categoryName": "Lifestyle (Books, Tech & Home Internet)",
+          "maxAmount": 2500,
+          "notes": "Books, journals, PC/smartphone/tablet, and home internet subscription.",
+          "keywords": ["mph", "kinokuniya", "popular bookstore", "bookxcess", "book", "laptop", "macbook", "ipad", "iphone", "smartphone", "tablet", "unifi", "time fibre", "maxis fibre", "broadband", "internet bill"]
+        },
+        {
+          "id": "sports",
+          "code": "F9A",
+          "categoryName": "Sports Equipment, Facility & Competitions",
+          "maxAmount": 1000,
+          "notes": "Sports equipment, facility rental, gym memberships, and competition registration fees.",
+          "keywords": ["decathlon", "al-ikhsan", "sports direct", "badminton", "futsal", "pickleball", "gym", "anytime fitness", "celebrity fitness", "marathon", "racket"]
+        },
+        {
+          "id": "medical-self",
+          "code": "F6",
+          "categoryName": "Medical Expenses (Self, Spouse or Child)",
+          "maxAmount": 10000,
+          "notes": "Serious illness, fertility, vaccination (RM 1,000 cap), dental (RM 1,000 cap), and full checkup/mental health (RM 1,000 cap).",
+          "keywords": ["gleneagles", "pantai hospital", "sunway medical", "kpj", "columbia asia", "klinik", "clinic", "dental", "vaccination", "medical checkup", "pathlab", "caring pharmacy", "big pharmacy"]
+        },
+        {
+          "id": "medical-parents",
+          "code": "F2",
+          "categoryName": "Medical, Dental & Care for Parents",
+          "maxAmount": 8000,
+          "notes": "Medical treatment, dental care, checkup, and carer expenses for parents or grandparents.",
+          "keywords": ["parent medical", "parents medical", "parent clinic", "parent dental", "nursing home", "rawatan ibu", "rawatan ayah"]
+        },
+        {
+          "id": "education-self",
+          "code": "F4",
+          "categoryName": "Education Fees (Self)",
+          "maxAmount": 7000,
+          "notes": "Approved higher education and upskilling courses (RM 2,000 upskilling sub-cap).",
+          "keywords": ["tuition fee", "universiti", "uitm", "ukm", "usm", "utm", "monash", "taylors university", "sunway university", "acca", "cfa", "upskilling"]
+        },
+        {
+          "id": "childcare",
+          "code": "F12B",
+          "categoryName": "Childcare Fees (TASKA / TADIKA)",
+          "maxAmount": 3000,
+          "notes": "Registered TASKA or TADIKA fees for a child aged 6 and below.",
+          "keywords": ["taska", "tadika", "kindergarten", "childcare", "preschool", "little caliphs", "q-dees"]
+        },
+        {
+          "id": "sspn",
+          "code": "F11",
+          "categoryName": "Net Deposit in Simpan SSPN",
+          "maxAmount": 8000,
+          "notes": "Net annual savings in Simpan SSPN for child's higher education.",
+          "keywords": ["sspn", "simpan sspn", "ptptn sspn"]
+        },
+        {
+          "id": "epf-life",
+          "code": "F14",
+          "categoryName": "EPF / KWSP & Life Insurance",
+          "maxAmount": 7000,
+          "notes": "EPF/KWSP (up to RM 4,000) and life insurance/family takaful (up to RM 3,000).",
+          "keywords": ["kwsp", "epf", "life insurance", "takaful hayat", "family takaful", "hibah takaful"]
+        },
+        {
+          "id": "edu-med-ins",
+          "code": "F16",
+          "categoryName": "Education & Medical Insurance",
+          "maxAmount": 4000,
+          "notes": "Medical or education insurance premiums for self, spouse, or child.",
+          "keywords": ["medical card", "medical insurance", "medical takaful", "education insurance", "insurans perubatan"]
+        },
+        {
+          "id": "prs",
+          "code": "F15",
+          "categoryName": "Private Retirement Scheme (PRS)",
+          "maxAmount": 3000,
+          "notes": "Approved PRS contributions and deferred annuity.",
+          "keywords": ["prs", "private retirement", "principal prs", "public mutual prs", "kenanga prs"]
+        },
+        {
+          "id": "ev-compost",
+          "code": "F9B",
+          "categoryName": "EV Charging & Food Waste Composting",
+          "maxAmount": 2500,
+          "notes": "EV charging equipment/subscription and household food waste composting machine.",
+          "keywords": ["ev charger", "wallbox", "chargev", "gentari", "jomcharge", "composting machine", "food waste composter"]
+        },
+        {
+          "id": "breastfeeding",
+          "code": "F12A",
+          "categoryName": "Breastfeeding Equipment",
+          "maxAmount": 1000,
+          "notes": "Breastfeeding equipment for child aged 2 and below.",
+          "keywords": ["breast pump", "breastfeeding", "spectra pump", "medela", "autumnz"]
+        },
+        {
+          "id": "socso",
+          "code": "F17",
+          "categoryName": "SOCSO / PERKESO Contribution",
+          "maxAmount": 350,
+          "notes": "Employee SOCSO and EIS contributions.",
+          "keywords": ["socso", "perkeso", "sip", "eis contribution"]
+        }
+      ]
+    }
+  }
+}

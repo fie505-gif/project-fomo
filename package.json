@@ -3,15 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "copy-ocr-assets": "mkdir -p public/tesseract && cp node_modules/tesseract.js/dist/worker.min.js node_modules/tesseract.js-core/tesseract-core-lstm.js node_modules/tesseract.js-core/tesseract-core-lstm.wasm node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js node_modules/tesseract.js-core/tesseract-core-simd-lstm.js node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.js node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js node_modules/@tesseract.js-data/eng/4.0.0/eng.traineddata.gz public/tesseract/",
+    "predev": "npm run copy-ocr-assets",
+    "prebuild": "npm run copy-ocr-assets",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
