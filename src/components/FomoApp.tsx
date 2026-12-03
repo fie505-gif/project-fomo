@@ -13,7 +13,7 @@ import {
   type WalletRecord,
 } from '@/lib/db';
 import { getSupabaseClient } from '@/lib/supabase';
-import { isAppOnline, runSupabaseSync } from '@/lib/sync';
+import { isAppOnline, registerAppServiceWorker, runSupabaseSync } from '@/lib/sync';
 import { getDefaultTaxYear } from '@/lib/tax-relief';
 import { AffordCalculatorView } from './AffordCalculatorView';
 import { type AppTab, BottomNav } from './BottomNav';
@@ -28,6 +28,7 @@ import { WalletsView } from './WalletsView';
 
 export function FomoApp() {
   const [activeTab, setActiveTab] = useState<AppTab>('ledger');
+  const [highlightedWalletId, setHighlightedWalletId] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const [activeUserId, setActiveUserId] = useState<string>(LOCAL_USER_ID);
   const [userEmail, setUserEmail] = useState<string>('');
@@ -50,10 +51,11 @@ export function FomoApp() {
 
   const liveSnapshot = useLiveQuery(async () => {
     try {
-      const [wallets, transactions, profiles, queueItems] = await Promise.all([
+      const [wallets, transactions, profiles, pushSubscriptions, queueItems] = await Promise.all([
         db.wallets.toArray(),
         db.transactions.toArray(),
         db.profiles.toArray(),
+        db.pushSubscriptions.toArray(),
         db.mutationQueue.toArray(),
       ]);
       const currentProfile =
@@ -66,6 +68,7 @@ export function FomoApp() {
         wallets,
         transactions,
         profile: currentProfile,
+        pushSubscriptions,
         queueItems,
       };
     } catch (err: unknown) {
@@ -75,6 +78,7 @@ export function FomoApp() {
         wallets: [],
         transactions: [],
         profile: null,
+        pushSubscriptions: [],
         queueItems: [],
       };
     }
@@ -90,23 +94,41 @@ export function FomoApp() {
     return () => window.clearTimeout(timer);
   }, [toastMessage]);
 
-  // Register PWA service worker, read URL ?tab= deep links, and initialize auth + connectivity listeners.
+  const applyDeepLinkParams = useCallback((search: string) => {
+    const params = new URLSearchParams(search);
+    const tabParam = params.get('tab') as AppTab | null;
+    const wId = params.get('walletId');
+    startTransition(() => {
+      if (tabParam && ['ledger', 'wallets', 'tax', 'afford', 'sync'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      } else if (wId) {
+        setActiveTab('wallets');
+      }
+      if (wId) {
+        setHighlightedWalletId(wId);
+      }
+    });
+  }, []);
+
+  // Register /service-worker.js, handle notificationclick deep links, and initialize auth + connectivity listeners.
   useEffect(() => {
     startTransition(() => {
       setOnline(isAppOnline());
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab') as AppTab | null;
-      if (tabParam && ['ledger', 'wallets', 'tax', 'afford', 'sync'].includes(tabParam)) {
-        setActiveTab(tabParam);
-      }
     });
+    applyDeepLinkParams(window.location.search);
 
     getOrCreateLocalProfile(LOCAL_USER_ID).catch(() => {});
+    registerAppServiceWorker().catch(() => {});
+
+    const onServiceWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'NAVIGATE_TO_URL' && typeof event.data.url === 'string') {
+        const parsed = new URL(event.data.url, window.location.origin);
+        applyDeepLinkParams(parsed.search);
+      }
+    };
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
-        .catch(() => {});
+      navigator.serviceWorker.addEventListener('message', onServiceWorkerMessage);
     }
 
     const supabase = getSupabaseClient();
@@ -155,14 +177,18 @@ export function FomoApp() {
       window.removeEventListener('online', handleConnectivity);
       window.removeEventListener('offline', handleConnectivity);
       window.removeEventListener('fomo-connectivity-change', handleConnectivity);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onServiceWorkerMessage);
+      }
       unsubscribeAuth?.();
     };
-  }, [showFeedback]);
+  }, [applyDeepLinkParams, showFeedback]);
 
   const isLoading = !liveSnapshot?.ready;
   const wallets = liveSnapshot?.wallets ?? [];
   const transactions = liveSnapshot?.transactions ?? [];
   const profile = liveSnapshot?.profile ?? null;
+  const pushSubscriptions = liveSnapshot?.pushSubscriptions ?? [];
   const queueItems = liveSnapshot?.queueItems ?? [];
   const taxYear = profile?.preferred_tax_year ?? getDefaultTaxYear();
 
@@ -335,6 +361,8 @@ export function FomoApp() {
             loading={isLoading}
             wallets={wallets}
             transactions={transactions}
+            activeUserId={activeUserId}
+            highlightedWalletId={highlightedWalletId}
             onCreateWallet={() => {
               setEditingWallet(null);
               setWalletModalOpen(true);
@@ -393,6 +421,9 @@ export function FomoApp() {
         {activeTab === 'sync' && (
           <SyncSettingsView
             online={online}
+            profile={profile}
+            wallets={wallets}
+            pushSubscriptions={pushSubscriptions}
             queueItems={queueItems}
             activeUserId={activeUserId}
             userEmail={userEmail}
@@ -408,7 +439,7 @@ export function FomoApp() {
       <footer className="mx-auto w-full max-w-5xl px-4 sm:px-6 pb-24 sm:pb-28 text-xs text-muted">
         <div className="border-t border-line pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>Project FOMO: Local-First Expense &amp; Malaysia LHDN Tax Relief PWA</span>
-          <span>IndexedDB (Dexie) + Supabase RLS (Last Write Wins)</span>
+          <span>IndexedDB (Dexie) + Service Worker + Supabase RLS</span>
         </div>
       </footer>
 
@@ -417,6 +448,7 @@ export function FomoApp() {
         pendingQueueCount={queueItems.length}
         onSelectTab={(tab) => {
           setActiveTab(tab);
+          if (tab !== 'wallets') setHighlightedWalletId(null);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />

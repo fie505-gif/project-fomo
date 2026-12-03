@@ -26,6 +26,10 @@ export const metadata: Metadata = {
     statusBarStyle: 'default',
     title: 'Project FOMO',
   },
+  other: {
+    'apple-mobile-web-app-capable': 'yes',
+    'format-detection': 'telephone=no',
+  },
   icons: {
     icon: [
       { url: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },

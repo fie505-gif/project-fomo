@@ -1,5 +1,5 @@
 -- Project FOMO: Personal Expense & Malaysia LHDN Tax Relief Tracker
--- Postgres schema, Row Level Security (RLS), triggers, and LHDN tax_reliefs SQL seed.
+-- Postgres schema, Row Level Security (RLS), triggers, push_subscriptions, and LHDN tax_reliefs SQL seed.
 
 create extension if not exists "pgcrypto";
 
@@ -59,7 +59,7 @@ create table if not exists public.wallets (
   balance numeric(12, 2) not null default 0,
   cover_url text,
   spending_limit numeric(12, 2) not null default 0,
-  last_limit_notified_month text,
+  last_overspending_alert_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -140,17 +140,17 @@ create policy "Anyone can read statutory tax reliefs"
   on public.tax_reliefs for select
   using (true);
 
--- 5. Web Push Subscriptions table (used by spending-limit-push Edge Function cron)
+-- 5. Web Push Subscriptions table (user_id, subscription_json)
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  endpoint text not null unique,
-  p256dh text not null,
-  auth text not null,
-  user_agent text,
+  subscription_json jsonb not null,
+  endpoint text generated always as ((subscription_json->>'endpoint')) stored unique,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
 
 alter table public.push_subscriptions enable row level security;
 
@@ -210,21 +210,3 @@ values
   ('wallet-covers', 'wallet-covers', true),
   ('receipts', 'receipts', false)
 on conflict (id) do nothing;
-
--- Optional pg_cron schedule for server-side 80% wallet limit Web Push checks (run every hour):
--- create extension if not exists pg_cron;
--- create extension if not exists pg_net;
--- select cron.schedule(
---   'project-fomo-wallet-limit-check',
---   '0 * * * *',
---   $$
---   select net.http_post(
---     url := current_setting('app.settings.supabase_url') || '/functions/v1/spending-limit-push',
---     headers := jsonb_build_object(
---       'Content-Type', 'application/json',
---       'Authorization', 'Bearer ' || current_setting('app.settings.service_role_key')
---     ),
---     body := '{}'::jsonb
---   );
---   $$
--- );

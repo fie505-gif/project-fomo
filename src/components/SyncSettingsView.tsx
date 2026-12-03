@@ -3,9 +3,14 @@
 import React, { useEffect, useState, startTransition } from 'react';
 import {
   clearAllLocalData,
+  dispatchBrowserLimitNotification,
   loadSampleSandboxData,
   LOCAL_USER_ID,
   type MutationQueueItem,
+  type ProfileRecord,
+  type PushSubscriptionRecord,
+  saveProfile,
+  type WalletRecord,
 } from '@/lib/db';
 import {
   getSupabaseClient,
@@ -13,15 +18,22 @@ import {
   saveRuntimeSupabaseConfig,
 } from '@/lib/supabase';
 import {
+  getSavedVapidPublicKey,
   getSimulatedOffline,
+  registerAppServiceWorker,
   runSupabaseSync,
+  saveVapidPublicKey,
   setSimulatedOffline,
   subscribeToWebPush,
+  unsubscribeFromWebPush,
 } from '@/lib/sync';
-import { CloudSyncIcon } from './Icons';
+import { CheckIcon, CloudSyncIcon } from './Icons';
 
 interface SyncSettingsViewProps {
   online: boolean;
+  profile: ProfileRecord | null;
+  wallets: WalletRecord[];
+  pushSubscriptions: PushSubscriptionRecord[];
   queueItems: MutationQueueItem[];
   activeUserId: string;
   userEmail: string;
@@ -31,6 +43,9 @@ interface SyncSettingsViewProps {
 
 export function SyncSettingsView({
   online,
+  profile,
+  wallets,
+  pushSubscriptions,
   queueItems,
   activeUserId,
   userEmail,
@@ -42,12 +57,20 @@ export function SyncSettingsView({
   const [supabaseAnonKey, setSupabaseAnonKey] = useState('');
   const [configSource, setConfigSource] = useState<'env' | 'runtime' | 'none'>('none');
 
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileIncome, setProfileIncome] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authBusy, setAuthBusy] = useState(false);
 
   const [vapidPublicKey, setVapidPublicKey] = useState('');
+  const [notifPermission, setNotifPermission] = useState<string>('default');
+  const [swActive, setSwActive] = useState<boolean>(false);
+  const [enablingPush, setEnablingPush] = useState(false);
+
   const [syncing, setSyncing] = useState(false);
   const [lastSyncNote, setLastSyncNote] = useState<string | null>(null);
   const [confirmWipe, setConfirmWipe] = useState(false);
@@ -55,14 +78,36 @@ export function SyncSettingsView({
   useEffect(() => {
     const cfg = getSupabaseConfig();
     const sim = getSimulatedOffline();
+    const savedVapid = getSavedVapidPublicKey();
+    const perm =
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported';
+
     startTransition(() => {
       setSimOfflineState(sim);
       setSupabaseUrl(cfg.url);
       setSupabaseAnonKey(cfg.anonKey);
       setConfigSource(cfg.source);
-      setVapidPublicKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '');
+      setVapidPublicKey(savedVapid);
+      setNotifPermission(perm);
     });
+
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration('/service-worker.js').then((reg) => {
+        if (reg?.active || reg?.installing || reg?.waiting) {
+          startTransition(() => setSwActive(true));
+        }
+      });
+    }
   }, []);
+
+  useEffect(() => {
+    startTransition(() => {
+      setProfileEmail(userEmail || profile?.email || '');
+      setProfileIncome(profile && profile.monthly_income > 0 ? String(profile.monthly_income) : '');
+    });
+  }, [profile, userEmail]);
 
   function handleToggleSimulatedOffline() {
     const next = !simulatedOffline;
@@ -70,8 +115,66 @@ export function SyncSettingsView({
     setSimulatedOffline(next);
     onFeedback(
       next
-        ? 'Simulated Offline Mode enabled. New edits will queue in IndexedDB until you go back online.'
+        ? 'Simulated Offline Mode enabled. New edits queue in IndexedDB until you go back online.'
         : 'Back online. Queued mutations are ready to synchronize.'
+    );
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      await saveProfile(
+        {
+          email: profileEmail.trim(),
+          monthly_income: Number(profileIncome) || 0,
+        },
+        activeUserId || LOCAL_USER_ID
+      );
+      onFeedback('Updated profile settings in local IndexedDB and queued for sync.');
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleEnableNotifications() {
+    setEnablingPush(true);
+    try {
+      const res = await subscribeToWebPush(vapidPublicKey, activeUserId || LOCAL_USER_ID);
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        setNotifPermission(Notification.permission);
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        setSwActive(Boolean(reg));
+      }
+      onFeedback(res.message);
+    } finally {
+      setEnablingPush(false);
+    }
+  }
+
+  async function handleDisableNotifications() {
+    const msg = await unsubscribeFromWebPush(activeUserId || LOCAL_USER_ID);
+    onFeedback(msg);
+  }
+
+  async function handleSendTestNotification() {
+    const targetWallet = wallets[0];
+    await dispatchBrowserLimitNotification(
+      targetWallet
+        ? `Overspending Alert: ${targetWallet.name}`
+        : 'Project FOMO Overspending Alert',
+      targetWallet
+        ? `Test alert: click to open ${targetWallet.name} directly in Wallets.`
+        : 'Test alert: click to open your Wallets overview.',
+      'fomo-test-push',
+      targetWallet?.id
+    );
+    onFeedback(
+      Notification.permission === 'granted'
+        ? 'Sent test notification via Service Worker. Click it to test wallet deep-linking.'
+        : 'Enable Notifications first so browser permission is granted.'
     );
   }
 
@@ -80,10 +183,11 @@ export function SyncSettingsView({
     saveRuntimeSupabaseConfig(supabaseUrl, supabaseAnonKey);
     const updated = getSupabaseConfig();
     setConfigSource(updated.source);
+    registerAppServiceWorker().catch(() => {});
     onFeedback(
       updated.source === 'none'
         ? 'Cleared runtime Supabase credentials. Running in local-first mode.'
-        : 'Saved Supabase project credentials. You can now sign in and run Last-Write-Wins sync.'
+        : 'Saved Supabase project credentials. Service Worker Network-First API caching updated.'
     );
   }
 
@@ -112,7 +216,7 @@ export function SyncSettingsView({
           onFeedback(
             data.session
               ? `Signed up and signed in as ${data.user.email}.`
-              : `Account created for ${data.user.email}. Confirm your email link if email verification is enabled.`
+              : `Account created for ${data.user.email}. Confirm your email link if verification is required.`
           );
         }
       } else {
@@ -156,30 +260,192 @@ export function SyncSettingsView({
     }
   }
 
-  async function handleRegisterPush() {
-    const res = await subscribeToWebPush(vapidPublicKey);
-    onFeedback(res.message);
-  }
+  const activePushRecord = pushSubscriptions[0] ?? null;
 
   return (
     <div className="space-y-6">
-      {/* Focal Point: Offline Queue & Sync Engine Status */}
+      {/* Focal Point: Settings, Profile & Push Notifications */}
       <section
-        aria-labelledby="sync-heading"
+        aria-labelledby="settings-heading"
         className="rounded-[16px] border border-line bg-surface p-5 sm:p-6 space-y-5"
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 id="sync-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
-              Offline Queue &amp; Supabase Sync
+            <h1 id="settings-heading" className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
+              Settings, Profile &amp; Push Notifications
             </h1>
             <p className="text-sm text-muted">
-              Network status:{' '}
-              <strong className={online ? 'text-accent-text' : 'text-warn-text'}>
-                {online ? 'Online' : 'Offline (Local Queue Active)'}
+              Service Worker:{' '}
+              <strong className="text-ink">
+                {swActive ? 'Active (/service-worker.js)' : 'Ready on HTTPS / localhost'}
               </strong>{' '}
-              &middot; Pending mutations:{' '}
-              <strong className="tabular-figures text-ink">{queueItems.length}</strong>
+              &middot; Network:{' '}
+              <strong className={online ? 'text-accent-text' : 'text-warn-text'}>
+                {online ? 'Online' : 'Offline (Queue Active)'}
+              </strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              id="btn-enable-notifications"
+              disabled={enablingPush}
+              onClick={handleEnableNotifications}
+              className="min-h-11 px-4 inline-flex items-center gap-2 rounded-[10px] bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-ink text-sm font-semibold"
+            >
+              {activePushRecord && notifPermission === 'granted' && <CheckIcon size={16} />}
+              <span>
+                {enablingPush
+                  ? 'Enabling Notifications...'
+                  : activePushRecord && notifPermission === 'granted'
+                  ? 'Enable Notifications (Subscribed)'
+                  : 'Enable Notifications'}
+              </span>
+            </button>
+
+            {notifPermission === 'granted' && (
+              <button
+                type="button"
+                id="btn-test-push-notification"
+                onClick={handleSendTestNotification}
+                className="min-h-11 px-3.5 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-xs font-semibold text-ink"
+              >
+                Send Test Alert
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Web Push Subscription Details */}
+        <div className="rounded-[12px] border border-line bg-subtle p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">
+                Web Push Overspending Alerts (<code className="font-mono text-xs">send-overspending-alert</code>)
+              </h2>
+              <p className="text-xs text-muted">
+                Subscribes via VAPID Public Key and stores <code className="font-mono">(user_id, subscription_json)</code> in <code className="font-mono">push_subscriptions</code>. Alerts fire when wallet <code className="font-mono">balance &lt; spending_limit * 0.2</code> (80% used).
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-ink shrink-0">
+              Permission: <span className="font-mono uppercase">{notifPermission}</span>
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+            <div className="sm:col-span-9">
+              <label htmlFor="vapid-key-input" className="block text-xs font-semibold text-ink mb-1">
+                VAPID Public Key (Uses NEXT_PUBLIC_VAPID_PUBLIC_KEY or custom key below)
+              </label>
+              <input
+                id="vapid-key-input"
+                type="text"
+                placeholder="BEl62iUYgUivxIkv69yViEuiBIa... (optional override)"
+                value={vapidPublicKey}
+                onChange={(e) => {
+                  setVapidPublicKey(e.target.value);
+                  saveVapidPublicKey(e.target.value);
+                }}
+                className="w-full min-h-11 rounded-[10px] border border-control bg-surface px-3 py-2 text-xs font-mono text-ink"
+              />
+            </div>
+
+            <div className="sm:col-span-3 flex items-center gap-2">
+              {activePushRecord ? (
+                <button
+                  type="button"
+                  onClick={handleDisableNotifications}
+                  className="w-full min-h-11 px-3 rounded-[10px] border border-control bg-surface hover:bg-danger-bg text-xs font-semibold text-danger-text"
+                >
+                  Unsubscribe
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleEnableNotifications}
+                  className="w-full min-h-11 px-3 rounded-[10px] border border-control bg-surface hover:bg-canvas text-xs font-semibold text-ink"
+                >
+                  Subscribe Push
+                </button>
+              )}
+            </div>
+          </div>
+
+          {activePushRecord && (
+            <div className="rounded-[8px] border border-line bg-surface px-3 py-2 text-xs space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-accent-text">
+                  PushSubscription saved ({activePushRecord.sync_status === 'synced' ? 'Synced to Supabase' : 'Stored locally & queued'})
+                </span>
+                <span className="font-mono text-[11px] text-muted">
+                  Updated {activePushRecord.updated_at.slice(0, 19).replace('T', ' ')} UTC
+                </span>
+              </div>
+              <p className="font-mono text-[11px] text-muted truncate">
+                Endpoint: {activePushRecord.endpoint}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Profile Form */}
+        <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-line items-end">
+          <div className="sm:col-span-5">
+            <label htmlFor="profile-email-input" className="block text-xs font-semibold text-ink mb-1">
+              Profile Email (Used on LHDN Tax Statements)
+            </label>
+            <input
+              id="profile-email-input"
+              type="email"
+              placeholder="name@example.com"
+              value={profileEmail}
+              onChange={(e) => setProfileEmail(e.target.value)}
+              className="w-full min-h-11 rounded-[10px] border border-control bg-surface px-3 py-2 text-sm text-ink"
+            />
+          </div>
+
+          <div className="sm:col-span-4">
+            <label htmlFor="profile-income-input" className="block text-xs font-semibold text-ink mb-1">
+              Monthly Income (RM)
+            </label>
+            <input
+              id="profile-income-input"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="10"
+              placeholder="e.g. 5500.00"
+              value={profileIncome}
+              onChange={(e) => setProfileIncome(e.target.value)}
+              className="w-full min-h-11 rounded-[10px] border border-control bg-surface px-3 py-2 text-sm tabular-figures text-ink"
+            />
+          </div>
+
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              disabled={savingProfile}
+              className="w-full min-h-11 px-4 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-xs font-semibold text-ink"
+            >
+              {savingProfile ? 'Saving...' : 'Save Profile'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Offline Queue & Last-Write-Wins Sync */}
+      <section
+        aria-labelledby="sync-queue-heading"
+        className="rounded-[16px] border border-line bg-surface p-5 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 id="sync-queue-heading" className="text-base font-semibold text-ink">
+              Offline Mutation Queue &amp; Last-Write-Wins Sync ({queueItems.length})
+            </h2>
+            <p className="text-xs text-muted">
+              Static assets use Stale-While-Revalidate; Supabase REST reads use Network-First with offline cache fallback.
             </p>
           </div>
 
@@ -189,7 +455,7 @@ export function SyncSettingsView({
               role="switch"
               aria-checked={simulatedOffline}
               onClick={handleToggleSimulatedOffline}
-              className={`min-h-11 px-3.5 rounded-[10px] border text-sm font-medium transition-colors ${
+              className={`min-h-11 px-3.5 rounded-[10px] border text-xs font-semibold transition-colors ${
                 simulatedOffline
                   ? 'border-warn-border bg-warn-bg text-warn-text'
                   : 'border-control bg-subtle hover:bg-canvas text-ink'
@@ -203,9 +469,9 @@ export function SyncSettingsView({
               id="btn-sync-now"
               disabled={syncing}
               onClick={handleManualSync}
-              className="min-h-11 px-4 inline-flex items-center gap-2 rounded-[10px] bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-ink text-sm font-semibold"
+              className="min-h-11 px-4 inline-flex items-center gap-2 rounded-[10px] bg-accent hover:bg-accent-hover disabled:opacity-50 text-accent-ink text-xs font-semibold"
             >
-              <CloudSyncIcon size={18} />
+              <CloudSyncIcon size={17} />
               <span>{syncing ? 'Syncing...' : 'Sync Now (LWW)'}</span>
             </button>
           </div>
@@ -217,37 +483,31 @@ export function SyncSettingsView({
           </p>
         )}
 
-        {/* Live Offline Mutation Queue Inspector */}
-        <div className="space-y-2 pt-3 border-t border-line">
-          <h2 className="text-sm font-semibold text-ink">
-            IndexedDB Offline Mutation Queue ({queueItems.length})
-          </h2>
-          {queueItems.length === 0 ? (
-            <p className="text-xs text-muted">
-              Queue is empty. All local changes have been flushed or no offline edits are pending.
-            </p>
-          ) : (
-            <ul className="max-h-48 overflow-y-auto divide-y divide-line rounded-[10px] border border-line bg-subtle/60 text-xs">
-              {queueItems.map((item) => (
-                <li key={item.queue_id} className="px-3.5 py-2 flex items-center justify-between gap-3">
-                  <div>
-                    <span className="font-mono font-semibold uppercase text-ink">
-                      {item.operation}
-                    </span>{' '}
-                    <span className="text-muted">on</span>{' '}
-                    <span className="font-semibold text-ink">{item.entity_table}</span>
-                    {item.last_error && (
-                      <p className="text-danger-text mt-0.5">Last error: {item.last_error}</p>
-                    )}
-                  </div>
-                  <span className="font-mono text-[11px] text-muted shrink-0">
-                    {item.updated_at.slice(11, 19)} UTC
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {queueItems.length === 0 ? (
+          <p className="text-xs text-muted">
+            Queue is empty. All local changes have been flushed or no offline edits are pending.
+          </p>
+        ) : (
+          <ul className="max-h-44 overflow-y-auto divide-y divide-line rounded-[10px] border border-line bg-subtle/60 text-xs">
+            {queueItems.map((item) => (
+              <li key={item.queue_id} className="px-3.5 py-2 flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-mono font-semibold uppercase text-ink">
+                    {item.operation}
+                  </span>{' '}
+                  <span className="text-muted">on</span>{' '}
+                  <span className="font-semibold text-ink">{item.entity_table}</span>
+                  {item.last_error && (
+                    <p className="text-danger-text mt-0.5">Last error: {item.last_error}</p>
+                  )}
+                </div>
+                <span className="font-mono text-[11px] text-muted shrink-0">
+                  {item.updated_at.slice(11, 19)} UTC
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -394,99 +654,62 @@ export function SyncSettingsView({
           </div>
         </section>
 
-        {/* Web Push Cron Setup & Local Sandbox Management */}
-        <div className="space-y-5">
-          <section
-            aria-labelledby="web-push-heading"
-            className="rounded-[16px] border border-line bg-surface p-5 space-y-3"
-          >
-            <h2 id="web-push-heading" className="text-base font-semibold text-ink">
-              Web Push &amp; 80% Spending Limit Alerts
-            </h2>
-            <p className="text-xs text-muted">
-              Subscribes this device&apos;s Service Worker to receive server-side cron Web Push alerts from the{' '}
-              <code className="font-mono">spending-limit-push</code> Supabase Edge Function when a wallet exceeds 80% of its monthly cap, plus instant offline notifications.
-            </p>
+        {/* Local Sandbox Data Management */}
+        <section
+          aria-labelledby="sandbox-data-heading"
+          className="rounded-[16px] border border-line bg-surface p-5 space-y-3"
+        >
+          <h2 id="sandbox-data-heading" className="text-base font-semibold text-ink">
+            Local IndexedDB Data Controls
+          </h2>
+          <p className="text-xs text-muted">
+            Load labeled Malaysian sample wallets and tax-tagged expenses for testing, or wipe local IndexedDB storage on this browser.
+          </p>
 
-            <div>
-              <label htmlFor="vapid-key-input" className="block text-xs font-semibold text-ink mb-1">
-                VAPID Public Key (Optional for Server Cron Push)
-              </label>
-              <input
-                id="vapid-key-input"
-                type="text"
-                placeholder="BEl62iUYgUivxIkv69yViEuiBIa..."
-                value={vapidPublicKey}
-                onChange={(e) => setVapidPublicKey(e.target.value)}
-                className="w-full min-h-11 rounded-[10px] border border-control bg-surface px-3 py-2 text-xs font-mono text-ink"
-              />
-            </div>
-
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={handleRegisterPush}
-              className="min-h-11 px-4 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-xs font-semibold text-ink"
+              onClick={async () => {
+                await loadSampleSandboxData(activeUserId || LOCAL_USER_ID);
+                onFeedback('Loaded labeled Malaysian sample wallets and transactions.');
+              }}
+              className="min-h-11 px-3.5 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-xs font-semibold text-ink"
             >
-              Subscribe Device to Spending Alerts
+              Load Sample Malaysian Data
             </button>
-          </section>
 
-          <section
-            aria-labelledby="sandbox-data-heading"
-            className="rounded-[16px] border border-line bg-surface p-5 space-y-3"
-          >
-            <h2 id="sandbox-data-heading" className="text-base font-semibold text-ink">
-              Local IndexedDB Data Controls
-            </h2>
-            <p className="text-xs text-muted">
-              Load labeled Malaysian sample wallets and tax-tagged expenses for testing, or wipe local IndexedDB storage on this browser.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  await loadSampleSandboxData(activeUserId || LOCAL_USER_ID);
-                  onFeedback('Loaded labeled Malaysian sample wallets and transactions.');
-                }}
-                className="min-h-11 px-3.5 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-xs font-semibold text-ink"
-              >
-                Load Sample Malaysian Data
-              </button>
-
-              {confirmWipe ? (
-                <div className="inline-flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await clearAllLocalData();
-                      setConfirmWipe(false);
-                      onFeedback('Cleared all local IndexedDB wallets, transactions, and queue items.');
-                    }}
-                    className="min-h-11 px-3.5 rounded-[10px] border border-danger-border bg-danger-bg text-xs font-semibold text-danger-text"
-                  >
-                    Confirm Wipe Local DB
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmWipe(false)}
-                    className="min-h-11 px-3 rounded-[10px] border border-control text-xs font-medium text-ink"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
+            {confirmWipe ? (
+              <div className="inline-flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setConfirmWipe(true)}
-                  className="min-h-11 px-3.5 rounded-[10px] border border-control hover:bg-danger-bg text-xs font-semibold text-danger-text"
+                  onClick={async () => {
+                    await clearAllLocalData();
+                    setConfirmWipe(false);
+                    onFeedback('Cleared all local IndexedDB wallets, transactions, push subscriptions, and queue items.');
+                  }}
+                  className="min-h-11 px-3.5 rounded-[10px] border border-danger-border bg-danger-bg text-xs font-semibold text-danger-text"
                 >
-                  Reset Local Storage
+                  Confirm Wipe Local DB
                 </button>
-              )}
-            </div>
-          </section>
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmWipe(false)}
+                  className="min-h-11 px-3 rounded-[10px] border border-control text-xs font-medium text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmWipe(true)}
+                className="min-h-11 px-3.5 rounded-[10px] border border-control hover:bg-danger-bg text-xs font-semibold text-danger-text"
+              >
+                Reset Local Storage
+              </button>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );

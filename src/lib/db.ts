@@ -43,9 +43,19 @@ export interface TransactionRecord {
   sync_status: 'synced' | 'pending';
 }
 
+export interface PushSubscriptionRecord {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  subscription_json: PushSubscriptionJSON;
+  created_at: string;
+  updated_at: string;
+  sync_status: 'synced' | 'pending';
+}
+
 export interface MutationQueueItem {
   queue_id?: number;
-  entity_table: 'profiles' | 'wallets' | 'transactions';
+  entity_table: 'profiles' | 'wallets' | 'transactions' | 'push_subscriptions';
   entity_id: string;
   operation: 'upsert' | 'delete';
   payload: Record<string, unknown>;
@@ -68,6 +78,7 @@ class ProjectFomoDatabase extends Dexie {
   profiles!: EntityTable<ProfileRecord, 'id'>;
   wallets!: EntityTable<WalletRecord, 'id'>;
   transactions!: EntityTable<TransactionRecord, 'id'>;
+  pushSubscriptions!: EntityTable<PushSubscriptionRecord, 'id'>;
   mutationQueue!: EntityTable<MutationQueueItem, 'queue_id'>;
 
   constructor() {
@@ -75,7 +86,16 @@ class ProjectFomoDatabase extends Dexie {
     this.version(1).stores({
       profiles: 'id, email, updated_at',
       wallets: 'id, user_id, name, updated_at, sync_status',
-      transactions: 'id, user_id, wallet_id, date, type, category, tax_relief_category, updated_at, sync_status',
+      transactions:
+        'id, user_id, wallet_id, date, type, category, tax_relief_category, updated_at, sync_status',
+      mutationQueue: '++queue_id, entity_table, entity_id, operation, updated_at',
+    });
+    this.version(2).stores({
+      profiles: 'id, email, updated_at',
+      wallets: 'id, user_id, name, updated_at, sync_status',
+      transactions:
+        'id, user_id, wallet_id, date, type, category, tax_relief_category, updated_at, sync_status',
+      pushSubscriptions: 'id, user_id, endpoint, updated_at, sync_status',
       mutationQueue: '++queue_id, entity_table, entity_id, operation, updated_at',
     });
   }
@@ -99,7 +119,7 @@ export const EXPENSE_CATEGORIES = [
   'Other',
 ] as const;
 
-function makeUuid(): string {
+export function makeUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
@@ -110,7 +130,7 @@ function makeUuid(): string {
   });
 }
 
-async function enqueueMutation(
+export async function enqueueMutation(
   entity_table: MutationQueueItem['entity_table'],
   entity_id: string,
   operation: MutationQueueItem['operation'],
@@ -170,17 +190,27 @@ export async function checkWalletSpendingLimit(
     .filter((tx) => tx.type === 'expense' && tx.date.startsWith(yearMonth))
     .reduce((sum, tx) => sum + Number(tx.amount || 0), 0);
 
-  const pct = Math.round((monthlySpend / wallet.spending_limit) * 100);
-  if (pct < 80) return null;
+  const spendPct = Math.round((monthlySpend / wallet.spending_limit) * 100);
+  const lowBalanceTriggered = wallet.balance < wallet.spending_limit * 0.2;
 
-  const level: SpendingAlert['level'] = pct >= 100 ? 'limit-100' : 'warning-80';
+  if (spendPct < 80 && !lowBalanceTriggered) return null;
+
+  const pct = spendPct >= 80 ? spendPct : Math.max(80, Math.round((1 - wallet.balance / wallet.spending_limit) * 100));
+  const level: SpendingAlert['level'] = spendPct >= 100 || wallet.balance <= 0 ? 'limit-100' : 'warning-80';
   const title =
     level === 'limit-100'
       ? `${wallet.name}: Spending limit reached (${pct}%)`
-      : `${wallet.name}: ${pct}% of monthly limit used`;
-  const message = `${formatRM(monthlySpend)} spent this month against ${formatRM(wallet.spending_limit)} limit in ${wallet.name}.`;
+      : `${wallet.name}: Over 80% of limit used (${pct}%)`;
+  const message = lowBalanceTriggered && spendPct < 80
+    ? `Balance is ${formatRM(wallet.balance)}, below 20% of your ${formatRM(wallet.spending_limit)} limit in ${wallet.name}.`
+    : `${formatRM(monthlySpend)} spent this month against ${formatRM(wallet.spending_limit)} limit in ${wallet.name}.`;
 
-  await dispatchBrowserLimitNotification(title, message, `limit-${wallet.id}-${level}-${yearMonth}`);
+  await dispatchBrowserLimitNotification(
+    title,
+    message,
+    `limit-${wallet.id}-${level}-${yearMonth}`,
+    wallet.id
+  );
 
   return {
     walletId: wallet.id,
@@ -196,10 +226,13 @@ export async function checkWalletSpendingLimit(
 export async function dispatchBrowserLimitNotification(
   title: string,
   body: string,
-  tag: string
+  tag: string,
+  walletId?: string
 ): Promise<void> {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
+
+  const url = walletId ? `/?tab=wallets&walletId=${encodeURIComponent(walletId)}` : '/?tab=wallets';
 
   try {
     if ('serviceWorker' in navigator) {
@@ -210,7 +243,8 @@ export async function dispatchBrowserLimitNotification(
           title,
           body,
           tag,
-          url: '/?tab=wallets',
+          walletId: walletId ?? null,
+          url,
         });
         return;
       }
@@ -699,10 +733,15 @@ export async function loadSampleSandboxData(activeUserId = LOCAL_USER_ID): Promi
 }
 
 export async function clearAllLocalData(): Promise<void> {
-  await db.transaction('rw', db.profiles, db.wallets, db.transactions, db.mutationQueue, async () => {
-    await db.transactions.clear();
-    await db.wallets.clear();
-    await db.profiles.clear();
-    await db.mutationQueue.clear();
-  });
+  await db.transaction(
+    'rw',
+    [db.profiles, db.wallets, db.transactions, db.pushSubscriptions, db.mutationQueue],
+    async () => {
+      await db.transactions.clear();
+      await db.wallets.clear();
+      await db.profiles.clear();
+      await db.pushSubscriptions.clear();
+      await db.mutationQueue.clear();
+    }
+  );
 }

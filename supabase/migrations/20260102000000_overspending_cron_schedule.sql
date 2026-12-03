@@ -1,0 +1,26 @@
+-- Schedule hourly/daily overspending alerts via pg_cron + pg_net invoking send-overspending-alert Edge Function.
+-- Prerequisite in Supabase Dashboard > Database > Extensions: enable pg_cron and pg_net,
+-- and store project_url + service_role_key in Supabase Vault.
+
+-- Example Vault secrets setup (run once in Supabase SQL Editor with real project values):
+-- select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+-- select vault.create_secret('<service-role-or-cron-secret>', 'cron_auth_token');
+
+-- Hourly pg_cron job invoking send-overspending-alert:
+-- create extension if not exists pg_cron;
+-- create extension if not exists pg_net;
+-- select cron.schedule(
+--   'send-overspending-alert-hourly',
+--   '0 * * * *',
+--   $$
+--   select net.http_post(
+--     url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url')
+--            || '/functions/v1/send-overspending-alert',
+--     headers := jsonb_build_object(
+--       'Content-Type', 'application/json',
+--       'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_auth_token')
+--     ),
+--     body := jsonb_build_object('source', 'pg_cron')
+--   );
+--   $$
+-- );

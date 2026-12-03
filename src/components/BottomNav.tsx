@@ -26,7 +26,7 @@ const NAV_ITEMS: Array<{
   { id: 'wallets', label: 'Wallets', Icon: WalletIcon },
   { id: 'tax', label: 'LHDN Tax', Icon: TaxStampIcon },
   { id: 'afford', label: 'Afford?', Icon: AffordCalcIcon },
-  { id: 'sync', label: 'Sync', Icon: CloudSyncIcon },
+  { id: 'sync', label: 'Settings', Icon: CloudSyncIcon },
 ];
 
 export function BottomNav({ activeTab, pendingQueueCount, onSelectTab }: BottomNavProps) {

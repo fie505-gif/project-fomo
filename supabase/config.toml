@@ -1,0 +1,4 @@
+project_id = "project-fomo"
+
+[functions.send-overspending-alert]
+verify_jwt = false

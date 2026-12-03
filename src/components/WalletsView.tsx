@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState, startTransition } from 'react';
 import {
   deleteWallet,
   dispatchBrowserLimitNotification,
+  LOCAL_USER_ID,
   type TransactionRecord,
   type WalletRecord,
 } from '@/lib/db';
@@ -15,6 +16,8 @@ interface WalletsViewProps {
   loading: boolean;
   wallets: WalletRecord[];
   transactions: TransactionRecord[];
+  activeUserId: string;
+  highlightedWalletId?: string | null;
   onCreateWallet: () => void;
   onEditWallet: (wallet: WalletRecord) => void;
   onLogForWallet: (walletId: string) => void;
@@ -25,6 +28,8 @@ export function WalletsView({
   loading,
   wallets,
   transactions,
+  activeUserId,
+  highlightedWalletId,
   onCreateWallet,
   onEditWallet,
   onLogForWallet,
@@ -42,6 +47,15 @@ export function WalletsView({
       setNotifPermission(perm);
     });
   }, []);
+
+  // Scroll deep-linked wallet into view when opened from a push notification click.
+  useEffect(() => {
+    if (!highlightedWalletId) return;
+    const el = document.getElementById(`wallet-card-${highlightedWalletId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightedWalletId, wallets.length]);
 
   const monthlySpendByWallet = useMemo(() => {
     const map = new Map<string, number>();
@@ -61,7 +75,7 @@ export function WalletsView({
   );
 
   async function handleEnableNotifications() {
-    const res = await subscribeToWebPush();
+    const res = await subscribeToWebPush(undefined, activeUserId || LOCAL_USER_ID);
     if (typeof window !== 'undefined' && 'Notification' in window) {
       setNotifPermission(Notification.permission);
     }
@@ -71,10 +85,11 @@ export function WalletsView({
   async function handleTestLimitAlert(wallet: WalletRecord, spent: number) {
     await dispatchBrowserLimitNotification(
       `${wallet.name}: Spending Limit Check`,
-      `Current monthly spend is ${formatRM(spent)} against ${
+      `Balance is ${formatRM(wallet.balance)} and monthly spend is ${formatRM(spent)} against ${
         wallet.spending_limit > 0 ? formatRM(wallet.spending_limit) : 'no set limit'
       }.`,
-      `manual-test-${wallet.id}`
+      `manual-test-${wallet.id}`,
+      wallet.id
     );
     onFeedback(`Triggered spending notification check for "${wallet.name}".`);
   }
@@ -109,7 +124,7 @@ export function WalletsView({
               onClick={handleEnableNotifications}
               className="min-h-11 px-3.5 rounded-[10px] border border-control bg-subtle hover:bg-canvas text-sm font-medium text-ink"
             >
-              Enable 80% / 100% Limit Alerts
+              Enable Notifications
             </button>
           )}
           <button
@@ -133,7 +148,7 @@ export function WalletsView({
           <div className="space-y-1.5 max-w-xl">
             <h2 className="text-lg font-semibold text-ink">No wallets configured yet</h2>
             <p className="text-sm text-muted">
-              Create separate wallets for your bank account, eWallet (such as Touch n Go or GrabPay), and cash. Upload a custom cover image and set a monthly Ringgit spending cap to receive alerts at 80% and 100%.
+              Create separate wallets for your bank account, eWallet (such as Touch n Go or GrabPay), and cash. Upload a custom cover image and set a monthly Ringgit spending cap to receive local and Web Push alerts when over 80% is used.
             </p>
           </div>
           <button
@@ -150,18 +165,22 @@ export function WalletsView({
             const monthlySpend = monthlySpendByWallet.get(wallet.id) ?? 0;
             const hasLimit = wallet.spending_limit > 0;
             const rawPct = hasLimit ? (monthlySpend / wallet.spending_limit) * 100 : 0;
+            const lowBalanceAlert = hasLimit && wallet.balance < wallet.spending_limit * 0.2;
             const barPct = Math.min(100, Math.round(rawPct));
             const displayPct = Math.round(rawPct);
 
-            const isOver100 = hasLimit && rawPct >= 100;
-            const isOver80 = hasLimit && rawPct >= 80 && rawPct < 100;
+            const isOver100 = hasLimit && (rawPct >= 100 || wallet.balance <= 0);
+            const isOver80 = hasLimit && !isOver100 && (rawPct >= 80 || lowBalanceAlert);
+            const isHighlighted = highlightedWalletId === wallet.id;
 
             return (
               <article
                 key={wallet.id}
-                className="rounded-[16px] border border-line bg-surface overflow-hidden flex flex-col justify-between"
+                id={`wallet-card-${wallet.id}`}
+                className={`rounded-[16px] border bg-surface overflow-hidden flex flex-col justify-between transition-colors ${
+                  isHighlighted ? 'border-accent ring-2 ring-accent' : 'border-line'
+                }`}
               >
-                {/* Folio Header (with guaranteed dark scrim over custom uploaded photos) */}
                 {wallet.cover_url ? (
                   <div className="relative h-40 w-full border-b border-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -244,14 +263,18 @@ export function WalletsView({
                         <div className="rounded-[8px] border border-danger-border bg-danger-bg px-3 py-2 text-xs font-semibold text-danger-text flex items-center gap-2">
                           <AlertTriangleIcon size={16} />
                           <span>
-                            Monthly spending limit exceeded by {formatRM(monthlySpend - wallet.spending_limit)}.
+                            {rawPct >= 100
+                              ? `Monthly spending limit exceeded by ${formatRM(monthlySpend - wallet.spending_limit)}.`
+                              : 'Wallet balance depleted against spending limit.'}
                           </span>
                         </div>
                       ) : isOver80 ? (
                         <div className="rounded-[8px] border border-warn-border bg-warn-bg px-3 py-2 text-xs font-semibold text-warn-text flex items-center gap-2">
                           <AlertTriangleIcon size={16} />
                           <span>
-                            Over 80% threshold ({formatRM(wallet.spending_limit - monthlySpend)} remaining).
+                            {lowBalanceAlert && rawPct < 80
+                              ? `Balance (${formatRM(wallet.balance)}) is below 20% of ${formatRM(wallet.spending_limit)} limit.`
+                              : `Over 80% threshold (${formatRM(wallet.spending_limit - monthlySpend)} remaining).`}
                           </span>
                         </div>
                       ) : (
