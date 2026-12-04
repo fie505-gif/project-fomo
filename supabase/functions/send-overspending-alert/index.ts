@@ -31,16 +31,33 @@ interface PushSubscriptionRow {
   subscription_json: PushSubscriptionJson | string;
 }
 
+function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const left = encoder.encode(a);
+  const right = encoder.encode(b);
+  let diff = left.length ^ right.length;
+  const length = Math.max(left.length, right.length);
+  for (let i = 0; i < length; i++) {
+    diff |= (left[i] ?? 0) ^ (right[i] ?? 0);
+  }
+  return diff === 0;
+}
+
 Deno.serve(async (req: Request) => {
-  const cronSecret = Deno.env.get('CRON_SECRET');
-  if (cronSecret) {
-    const authHeader = req.headers.get('Authorization');
-    if (authHeader !== `Bearer ${cronSecret}`) {
-      return new Response(JSON.stringify({ error: 'Unauthorized cron invocation.' }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    }
+  // verify_jwt is false for this function, so CRON_SECRET is the only gate. Fail closed when it is unset.
+  const cronSecret = (Deno.env.get('CRON_SECRET') ?? '').trim();
+  if (!cronSecret) {
+    return new Response(JSON.stringify({ error: 'CRON_SECRET is not configured. Invocation refused.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+  const providedToken = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
+  if (!timingSafeEqual(providedToken, cronSecret)) {
+    return new Response(JSON.stringify({ error: 'Unauthorized cron invocation.' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
