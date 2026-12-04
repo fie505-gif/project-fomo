@@ -13,8 +13,12 @@ Kunci VAPID dan `CRON_SECRET` dijana ke `.env.local` (gitignored). Jangan commit
 ## 1. Supabase
 
 1. Cipta projek di https://supabase.com/dashboard (pelan Free, region Singapore). Simpan kata laluan pangkalan data dengan selamat.
-2. SQL Editor: jalankan `supabase/migrations/20260101000000_project_fomo_schema.sql`.
+2. SQL Editor: jalankan dua migrasi **mengikut turutan**, setiap satu sebagai query berasingan:
+   1. `supabase/migrations/20260101000000_project_fomo_schema.sql` (skema, RLS, seed). Jalankan sekali sahaja kerana `create policy` tidak idempotent.
+   2. `supabase/migrations/20260101000100_data_api_grants.sql` (GRANT Data API). Ia hanya memberi akses minimum dan selamat dijalankan semula.
+
    Fail `20260102000000_overspending_cron_schedule.sql` hanya templat berkomen untuk Edge Function dan tidak perlu dijalankan.
+   Semak hasil dengan pertanyaan `information_schema.role_table_grants`: `anon` hanya `SELECT` pada `tax_reliefs`; `service_role` hanya `SELECT, UPDATE` pada `wallets` dan `SELECT, DELETE` pada `push_subscriptions`.
 3. Authentication > Providers: pastikan Email dihidupkan.
 4. Salin dari Project Settings > API ke `.env.local` dan Netlify (jangan ke chat):
    - Project URL -> `NEXT_PUBLIC_SUPABASE_URL` dan `SUPABASE_URL`
